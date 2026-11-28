@@ -90,3 +90,4 @@ A non-capital asset tracker for a construction company's yards and job sites. No
 - First attempt was a machine (capital equipment) tracker. I switched to non-cap items before committing, because that's where visibility is weakest and it matches my Power App.
 - db.py: the first version silently fell back to my default database if DATABASE_URL wasn't set. I caught it reviewing with a second AI (Claude chat), told the agent, and it changed it to fail fast with a clear message.
 - .env.example was blocked by my permission rule that denies .env* files. The rule works, but it also blocked a harmless template. I'll create that file myself.
+- seed.sql: the agent filed the road plate under "Steel". I changed it to "Shoring & Trench", because that's where our crews file trench plates.
