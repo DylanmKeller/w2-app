@@ -2,7 +2,7 @@
 
 A JSON API for tracking non-capital items in yards and on job sites: road plates, mats, shoring, pipe, rigging and similar stock. It answers what we have, how many, where it is, what it's worth and who moved it last.
 
-Built with Python, Flask, PostgreSQL and psycopg 3. There's no frontend. All sample data is fake.
+Built with Python, Flask, PostgreSQL and psycopg 3. A simple web page is served at `/`. All sample data is fake.
 
 ## Rules the API enforces
 
@@ -34,7 +34,7 @@ export DATABASE_URL='postgresql:///w2_app'
 psql "$DATABASE_URL" -f schema.sql
 psql "$DATABASE_URL" -f seed.sql
 
-# 5. Run the API (http://127.0.0.1:5000)
+# 5. Run the API and page (http://127.0.0.1:5000)
 flask --app app run
 ```
 
@@ -44,10 +44,84 @@ If `DATABASE_URL` isn't set, the app stops right away and tells you how to set i
 
 **Starting over:** `dropdb w2_app && createdb w2_app`, then repeat step 4.
 
+**Tests:** `python -m unittest test_app`
+
+## Deploy (EC2)
+
+Tested on Ubuntu 26.04, t3.micro.
+
+**1. Security group:** SSH (22) from your IP only. Port 5000 open for the demo.
+The app has no login, so anyone with the IP can change data. Stop the instance when you're done.
+
+**2. Install and clone**
+
+```bash
+sudo apt update && sudo apt install -y postgresql python3-venv git
+git clone https://github.com/DylanmKeller/w2-app.git ~/w2-app
+cd ~/w2-app
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+```
+
+**3. Database user (not a superuser) and database**
+
+```bash
+sudo -u postgres createuser --pwprompt asset_app
+sudo -u postgres createdb -O asset_app w2_app
+```
+
+**4. Secrets**
+
+```bash
+cp .env.example .env
+nano .env        # set DATABASE_URL=postgresql://asset_app:YOUR_PASSWORD@localhost/w2_app
+chmod 600 .env   # only the ubuntu user can read it
+```
+
+`.env` is gitignored. Never commit it.
+
+**5. Load the schema**
+
+```bash
+set -a; source .env; set +a
+psql "$DATABASE_URL" -f schema.sql
+```
+
+Skip seed.sql on a real server. Enter real or test data through the app.
+
+**6. systemd service:** `/etc/systemd/system/w2-app.service`
+
+```ini
+[Unit]
+Description=w2-app asset tracker (Flask via gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/w2-app
+EnvironmentFile=/home/ubuntu/w2-app/.env
+ExecStart=/home/ubuntu/w2-app/venv/bin/gunicorn -w 2 -b 0.0.0.0:5000 --access-logfile - app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now w2-app
+curl http://localhost:5000/health   # expect {"database":"ok","status":"ok"}
+```
+
+**7. Update after a push:** `cd ~/w2-app && git pull`. HTML changes go live right away. Python changes need `sudo systemctl restart w2-app`.
+
+**8. Logs:** `journalctl -u w2-app -f`
+
 ## Routes
 
 | Method | Path | What it does |
 |---|---|---|
+| GET | `/` | Serves the web page |
 | GET | `/health` | Reports whether the app is up and the database is reachable. Returns 503 if the database is down |
 | GET | `/items` | Lists items. Optional filters: `type`, `location`, `status`, `job`. `location` and `job` ignore case |
 | GET | `/items/<id>` | Gets one item |
@@ -116,4 +190,9 @@ curl -X DELETE http://127.0.0.1:5000/items/5
 - `db.py`: the psycopg 3 connection, read from `DATABASE_URL`
 - `schema.sql`: the `items` and `item_moves` tables
 - `seed.sql`: fake sample data
-- `requirements.txt`: Python dependencies
+- `static/index.html`: the web page (vanilla HTML, CSS and JavaScript)
+- `test_app.py`: automated tests for the rules
+- `requirements.txt`: Python dependencies, pinned
+- `.env.example`: template for `.env`
+- `NOTES.md`: what I wanted and the rules
+- `PROMPTS.md`: the prompts I gave the AI and where it got things wrong
