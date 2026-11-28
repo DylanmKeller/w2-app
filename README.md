@@ -25,8 +25,10 @@ pip install -r requirements.txt
 # 2. Create the database
 createdb w2_app
 
-# 3. Point the app at it. Use your own user and password, and never commit them.
-export DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/w2_app'
+# 3. Point the app at it. Locally, this connects as your own Postgres user with no password.
+export DATABASE_URL='postgresql:///w2_app'
+#    On a server, use a real user and password, and never commit them:
+#    export DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/w2_app'
 
 # 4. Create the tables and load the fake sample data
 psql "$DATABASE_URL" -f schema.sql
@@ -38,7 +40,7 @@ flask --app app run
 
 If `DATABASE_URL` isn't set, the app stops right away and tells you how to set it. It never falls back to a default database.
 
-**Using a `.env` file:** copy `.env.example` to `.env`, fill in your values, then load it into your shell before step 4 with `set -a; source .env; set +a`. `.env` is already in `.gitignore`.
+**Using a `.env` file:** copy `.env.example` to `.env` (`cp .env.example .env`), set `DATABASE_URL` (locally, `postgresql:///w2_app`), then load it into your shell before step 4 with `set -a; source .env; set +a`. `.env` is already in `.gitignore`.
 
 **Starting over:** `dropdb w2_app && createdb w2_app`, then repeat step 4.
 
