@@ -33,4 +33,34 @@ An equipment asset tracker for a construction company's yards. The goal is visib
 - note
 
 ## Day 4 AM plan
-(the agent's plan goes here later)
+
+### 1) Product idea
+A Flask + PostgreSQL JSON API that shows where each piece of construction equipment is, what it's doing and who moved it last, replacing the SharePoint/Power Apps tracker.
+
+### 2) MVP features
+1. **List and filter assets** by status, yard or category.
+2. **View one asset** by asset number, with its current location, status, job and last move (who, when, from where).
+3. **Add an asset** with a unique asset number, description, category, status and starting yard.
+4. **Update an asset's status and job** (available / in use / down for repair). The last-updated time changes automatically.
+5. **Record a move.** This logs who moved the asset, from where, to where, when and with what note, and it updates the asset's current location. You can also view each asset's move history.
+
+### 3) Non-goals for today
+- No frontend, login or user accounts. `moved_by` is a plain name field.
+- No import of real SharePoint data. The database gets fake sample data only.
+- No deployment or Docker. It just runs locally.
+
+### 4) Main routes
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Returns `{"status": "ok"}` |
+| GET | `/assets` | List assets (`?status=&location=&category=`) |
+| GET | `/assets/<asset_number>` | One asset + last move |
+| POST | `/assets` | Create asset |
+| PATCH | `/assets/<asset_number>` | Update status / job / description |
+| DELETE | `/assets/<asset_number>` | Remove an asset and its move history |
+| POST | `/assets/<asset_number>/moves` | Record a move (also updates location) |
+| GET | `/assets/<asset_number>/moves` | Move history, newest first |
+| GET | `/moves` | Recent moves across all assets |
+
+### 5) Risk to watch
+**Location and history getting out of sync.** If a move gets logged but the location update fails, or someone changes the location directly with PATCH, the tracker stops being trustworthy, and trust is the whole point of the app. Do both writes for a move in one database transaction, and only let the location change through the moves route.
