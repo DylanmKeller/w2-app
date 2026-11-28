@@ -63,7 +63,7 @@ A Flask + PostgreSQL JSON API that shows where each piece of construction equipm
 | GET | `/moves` | Recent moves across all assets |
 
 ### 5) Risk to watch
-**Location and history getting out of sync.** If a move gets logged but the location update fails, or someone changes the location directly with PATCH, the tracker stops being trustworthy, and trust is the whole point of the app. Do both writes for a move in one database transaction, and only let the location change through the moves route.
+**Location and history getting out of sync.** If a move gets logged but the location update fails, or someone changes the location directly with PATCH, the tracker stops being trustworthy, and trust is the whole point of the app. Do both writes for a move in one database transaction, and only let the location change through the moves route.- db.py: first version silently fell back to my default database if DATABASE_URL wasn't set. Caught it while reviewing the file with a second AI (Claude chat), told the agent, and it changed it to fail fast with a clear message.
 
 ## Deploy target
 - Day 4 PM: AWS EC2 (Flask + PostgreSQL on the server)
