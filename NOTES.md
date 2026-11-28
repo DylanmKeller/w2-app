@@ -42,9 +42,45 @@ A non-capital asset tracker for a construction company's yards and job sites. No
 - A move takes the whole lot. Splitting a lot ("6 of 20 plates") is a non-goal for today.
 - Location only changes through a move, so history can't be skipped.
 - New items start as "needs review" until someone verifies the count.
+- Changing an item's quantity sets its status back to "needs review".
 
 ## Day 4 AM plan
-(the agent's plan goes here)
+**Idea:** A Flask + PostgreSQL JSON API that tracks non-cap items (plates, mats, shoring, pipe, rigging) lot by lot, covering what we have, how many, where, what it's worth and who moved it last, with a move log that can't be skipped.
+
+**MVP features**
+1. Create, list, view, edit and delete item lots. New lots always start as "needs review".
+2. Filter the item list by type, location, status and assigned job (query params).
+3. Move a whole lot to a new location. One transaction updates the item's location and writes an `item_moves` row.
+4. View the move history for an item, newest first.
+5. Verify a count: set status to "verified" (and bump `last_updated`) through PATCH. Changing quantity through PATCH sets status back to "needs review".
+
+**Non-goals today**
+- Splitting a lot on a move ("6 of 20 plates")
+- Photo uploads (photo is a URL only), auth/users, or any frontend
+- Enforcing a capital-threshold max on unit value
+
+**Routes**
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /health | App up + DB reachable (`SELECT 1`) |
+| GET | /items | List; `?type=&location=&status=&job=` |
+| GET | /items/<id> | One lot |
+| POST | /items | Create; status forced to "needs review"; 400 on bad type/qty/value |
+| PATCH | /items/<id> | Edit fields, including status; **rejects `location`** (400); a quantity change resets status to "needs review" |
+| DELETE | /items/<id> | Delete a lot; 409 if it has move history (history stays intact) |
+| POST | /items/<id>/moves | Move whole lot: `to_location`, `moved_by`, `note` |
+| GET | /items/<id>/moves | Move history |
+
+**Risk to watch:** Location changing without a move. If POST/PATCH accept `location` edits, or the move updates the item and inserts the log row in two separate commits, history gets skipped or goes out of sync. Keep PATCH location-blind and wrap each move in one transaction. Test both.
+
+**Files to create**
+- `app.py`: Flask routes and validation
+- `db.py`: psycopg 3 connection from `DATABASE_URL`; fails fast if it's missing
+- `schema.sql`: `items` + `item_moves` (CHECKs on type, status, qty ≥ 0, value ≥ 0; FK from moves to items)
+- `seed.sql`: fake sample lots and moves
+- `requirements.txt`: flask, psycopg[binary]
+- `README.md`: setup (venv, createdb, run schema/seed, set env vars, `flask run`), plus curl examples
+- (`.env.example`: you're creating this yourself, because the permission rule blocks it)
 
 ## Deploy target
 - Day 4 PM: AWS EC2 (Flask + PostgreSQL on the server)
