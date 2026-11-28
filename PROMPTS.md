@@ -55,3 +55,8 @@ Tool: Claude Code (VS Code extension), Plan and Manual modes.
 - **README points to a missing file:** it says to copy .env.example, which was never created (my permission rule blocked it).
 - **db.py (first attempt):** silently fell back to my default database if DATABASE_URL was missing. Caught in review and changed to fail fast.
 - **Road plate category:** Steel instead of Shoring & Trench.
+- ## 9. Fix README setup (Security)
+**Prompt:** Role/Context/Task/Constraints prompt: fix the Setup section so the local DATABASE_URL is postgresql:///w2_app, label the password version "on a server", keep the .env instructions. Only edit README.md.
+**Result:** 2 edits, both inside Setup. Added the cp command and the local value.
+**Worked?** Yes. It couldn't read .env.example (my deny rule blocks reading too), and it said so instead of guessing. I checked the file myself, and it matches.
+**Lesson:** Structured prompts with "only edit this file" kept it in scope. A good agent admits what it couldn't verify.
