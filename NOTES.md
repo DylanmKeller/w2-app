@@ -1,7 +1,7 @@
 # Week 2 App Notes
 
 ## What I want
-(One or two sentences: what the app is and who it's for)
+An equipment asset tracker for a construction company's yards. The goal is visibility: anyone can see where every asset is, what it's doing, and who moved it last, without calling around. It replaces a SharePoint list / Power Apps tracker with a real database and JSON API.
 
 ## Stipulations
 - Python, Flask, PostgreSQL only
@@ -14,7 +14,23 @@
 - README with setup steps
 
 ## Fields I care about
-- (one field per line, like asset number, status, location)
+
+### assets
+- asset number (unique)
+- description
+- category (excavator, loader, truck, etc.)
+- status (available, in use, down for repair)
+- current yard / location
+- assigned job
+- last updated
+
+### asset_moves (history log)
+- which asset
+- from location
+- to location
+- moved by
+- moved at (date and time)
+- note
 
 ## Day 4 AM plan
 (the agent's plan goes here later)
