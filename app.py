@@ -206,6 +206,12 @@ def lock_item(conn, item_id):
 
 # ---------- routes ----------
 
+@app.get("/")
+def index():
+    # Serve the demo page. Flask's default static folder is ./static.
+    return app.send_static_file("index.html")
+
+
 @app.get("/health")
 def health():
     try:

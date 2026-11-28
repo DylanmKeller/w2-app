@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Non-Cap Item Tracker</title>
+
+  <!-- ========== STYLES ========== -->
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0 auto;
+      padding: 20px;
+      max-width: 1100px;
+      color: #222;
+      background: #f7f7f7;
+    }
+    h1 { margin-top: 0; }
+    h2 { font-size: 1.15rem; margin: 0 0 12px; }
+
+    /* A white card around each section */
+    section {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    /* Banner for errors (red) and success messages (green) */
+    #banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+    }
+    #banner.error   { background: #fde8e8; border: 1px solid #e0a0a0; color: #8a1c1c; }
+    #banner.success { background: #e6f4ea; border: 1px solid #9ccfa8; color: #1e5e2f; }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    tbody tr:nth-child(even) { background: #fafafa; }
+    td.number { text-align: right; }
+
+    /* Status badges */
+    .badge { padding: 2px 8px; border-radius: 10px; font-size: 0.85rem; white-space: nowrap; }
+    .badge.needs-review { background: #fff3cd; color: #7a5a00; }
+    .badge.verified     { background: #d4edda; color: #1e5e2f; }
+
+    /* Forms */
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    label { display: flex; flex-direction: column; font-size: 0.9rem; gap: 4px; }
+    input, select { padding: 6px; font: inherit; border: 1px solid #bbb; border-radius: 4px; }
+    button { padding: 6px 12px; font: inherit; cursor: pointer; border: 1px solid #888; border-radius: 4px; background: #fff; }
+    button:hover { background: #eee; }
+    button.primary { background: #2b5fab; color: #fff; border-color: #2b5fab; }
+    button.primary:hover { background: #224c8a; }
+    button.danger { color: #a11; border-color: #d99; }
+    td.actions { white-space: nowrap; }
+    td.actions button { padding: 3px 8px; font-size: 0.85rem; margin-right: 4px; }
+
+    .muted { color: #777; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>Non-Cap Item Tracker</h1>
+
+  <!-- ========== MESSAGE BANNER ==========
+       Shows the API's error message (red) or a success message (green). -->
+  <div id="banner" hidden>
+    <span id="banner-text"></span>
+    <button type="button" id="banner-close" aria-label="Close message">×</button>
+  </div>
+
+  <!-- ========== FILTERS ==========
+       Uses the API's ?location= and ?status= query params. -->
+  <section>
+    <h2>Filters</h2>
+    <form id="filter-form" class="row">
+      <label>Location
+        <input type="text" id="filter-location" placeholder="e.g. South Yard">
+      </label>
+      <label>Status
+        <select id="filter-status">
+          <option value="">All</option>
+          <option value="needs review">needs review</option>
+          <option value="verified">verified</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">Apply</button>
+      <button type="button" id="filter-clear">Clear</button>
+    </form>
+  </section>
+
+  <!-- ========== ITEMS TABLE ========== -->
+  <section>
+    <h2>Items</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Quantity</th>
+          <th>Location</th>
+          <th>Status</th>
+          <th>Total value</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="items-body"></tbody>
+    </table>
+  </section>
+
+  <!-- ========== MOVE HISTORY PANEL ==========
+       Hidden until a row's "History" button is clicked. -->
+  <section id="history-panel" hidden>
+    <div class="row" style="justify-content: space-between; align-items: center;">
+      <h2 id="history-title">Move history</h2>
+      <button type="button" id="history-close">Close</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>From</th>
+          <th>To</th>
+          <th>Moved by</th>
+          <th>When</th>
+          <th>Note</th>
+        </tr>
+      </thead>
+      <tbody id="history-body"></tbody>
+    </table>
+  </section>
+
+  <!-- ========== MOVE FORM ==========
+       One shared form, hidden until a row's "Move" button is clicked. -->
+  <section id="move-panel" hidden>
+    <h2 id="move-title">Move item</h2>
+    <form id="move-form" class="row">
+      <label>To location *
+        <input type="text" id="move-to" required>
+      </label>
+      <label>Moved by *
+        <input type="text" id="move-by" required>
+      </label>
+      <label>Note
+        <input type="text" id="move-note">
+      </label>
+      <button type="submit" class="primary">Move whole lot</button>
+      <button type="button" id="move-cancel">Cancel</button>
+    </form>
+  </section>
+
+  <!-- ========== ADD ITEM FORM ========== -->
+  <section>
+    <h2>Add an item</h2>
+    <p class="muted">New items always start as "needs review".</p>
+    <form id="add-form" class="row">
+      <label>Name *
+        <input type="text" id="add-name" required>
+      </label>
+      <label>Type *
+        <!-- Copied from ITEM_TYPES in app.py. Keep them in sync. -->
+        <select id="add-type" required>
+          <option value="">Choose…</option>
+          <option>Mats &amp; Timber</option>
+          <option>Pipe</option>
+          <option>Fittings &amp; Valves</option>
+          <option>Steel</option>
+          <option>Shoring &amp; Trench</option>
+          <option>Forms &amp; Concrete Accessories</option>
+          <option>Rigging</option>
+          <option>Traffic &amp; Safety</option>
+          <option>Electrical &amp; Cable</option>
+          <option>Tools &amp; Small Equipment</option>
+          <option>Parts &amp; Consumables</option>
+          <option>Scrap</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Quantity *
+        <input type="number" id="add-quantity" step="1" required>
+      </label>
+      <label>Unit value ($) *
+        <input type="number" id="add-unit-value" step="0.01" required>
+      </label>
+      <label>Location *
+        <input type="text" id="add-location" required>
+      </label>
+      <label>Dimensions
+        <input type="text" id="add-dimensions">
+      </label>
+      <label>Assigned job
+        <input type="text" id="add-job">
+      </label>
+      <button type="submit" class="primary">Add item</button>
+    </form>
+  </section>
+
+  <!-- ========== SCRIPT ========== -->
+  <script>
+    // ---------- Page state ----------
+    // The item the move form is open for, and the item whose history is showing.
+    let movingItem = null;
+    let historyItem = null;
+
+    // ---------- API helper ----------
+    // Every request goes through here. If the API rejects it, we throw an Error
+    // carrying the API's {"error": "..."} message so the caller can show it.
+    async function api(method, path, body) {
+      const options = { method: method, headers: {} };
+      if (body !== undefined) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+      }
+
+      let response;
+      try {
+        response = await fetch(path, options);
+      } catch (networkError) {
+        throw new Error("Could not reach the server. Is Flask running?");
+      }
+
+      // Some responses might not be JSON, so don't crash if parsing fails.
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (parseError) {
+        data = null;
+      }
+
+      if (!response.ok) {
+        const message = data && data.error ? data.error : `Request failed (${response.status})`;
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    // ---------- Banner (errors and success messages) ----------
+    const banner = document.getElementById("banner");
+    const bannerText = document.getElementById("banner-text");
+
+    function showError(message) {
+      bannerText.textContent = message;
+      banner.className = "error";
+      banner.hidden = false;
+    }
+
+    function showMessage(message) {
+      bannerText.textContent = message;
+      banner.className = "success";
+      banner.hidden = false;
+    }
+
+    function hideBanner() {
+      banner.hidden = true;
+    }
+
+    document.getElementById("banner-close").addEventListener("click", hideBanner);
+
+    // ---------- Small helpers ----------
+    // Make a <td> with plain text. textContent (not innerHTML) means item
+    // names can never inject HTML into the page.
+    function cell(text, className) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (className) td.className = className;
+      return td;
+    }
+
+    function button(label, onClick, className) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      if (className) b.className = className;
+      b.addEventListener("click", onClick);
+      return b;
+    }
+
+    function formatMoney(value) {
+      return Number(value).toLocaleString("en-US", { style: "currency", currency: "USD" });
+    }
+
+    // A table row with one cell spanning all columns, e.g. "No items".
+    function messageRow(text, columns) {
+      const tr = document.createElement("tr");
+      const td = cell(text, "muted");
+      td.colSpan = columns;
+      tr.appendChild(td);
+      return tr;
+    }
+
+    // ---------- Load and show items ----------
+    async function loadItems() {
+      // Only send filters that have a value. An empty status would get a 400,
+      // and an empty location would match nothing.
+      const params = new URLSearchParams();
+      const location = document.getElementById("filter-location").value.trim();
+      const status = document.getElementById("filter-status").value;
+      if (location) params.set("location", location);
+      if (status) params.set("status", status);
+
+      const query = params.toString();
+      try {
+        const items = await api("GET", "/items" + (query ? "?" + query : ""));
+        renderTable(items);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function renderTable(items) {
+      const tbody = document.getElementById("items-body");
+      tbody.replaceChildren(); // clear old rows
+
+      if (items.length === 0) {
+        tbody.appendChild(messageRow("No items match.", 7));
+        return;
+      }
+
+      for (const item of items) {
+        const tr = document.createElement("tr");
+        tr.appendChild(cell(item.name));
+        tr.appendChild(cell(item.item_type));
+        tr.appendChild(cell(item.quantity, "number"));
+        tr.appendChild(cell(item.location));
+
+        // Status as a colored badge
+        const statusTd = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.textContent = item.status;
+        badge.className = "badge " + (item.status === "verified" ? "verified" : "needs-review");
+        statusTd.appendChild(badge);
+        tr.appendChild(statusTd);
+
+        tr.appendChild(cell(formatMoney(item.total_value), "number"));
+
+        // Action buttons. Verify only makes sense while the count needs review.
+        const actions = document.createElement("td");
+        actions.className = "actions";
+        if (item.status === "needs review") {
+          actions.appendChild(button("Verify", () => verifyItem(item)));
+        }
+        actions.appendChild(button("Move", () => openMoveForm(item)));
+        actions.appendChild(button("History", () => showHistory(item)));
+        actions.appendChild(button("Delete", () => deleteItem(item), "danger"));
+        tr.appendChild(actions);
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    // ---------- Filters ----------
+    document.getElementById("filter-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      hideBanner();
+      loadItems();
+    });
+
+    document.getElementById("filter-clear").addEventListener("click", () => {
+      document.getElementById("filter-location").value = "";
+      document.getElementById("filter-status").value = "";
+      hideBanner();
+      loadItems();
+    });
+
+    // ---------- Add item ----------
+    document.getElementById("add-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideBanner();
+
+      // The API wants real numbers, not strings, for quantity and unit_value.
+      const body = {
+        name: document.getElementById("add-name").value,
+        item_type: document.getElementById("add-type").value,
+        quantity: Number(document.getElementById("add-quantity").value),
+        unit_value: Number(document.getElementById("add-unit-value").value),
+        location: document.getElementById("add-location").value,
+      };
+
+      // Optional fields: only send them if filled in.
+      const dimensions = document.getElementById("add-dimensions").value.trim();
+      const job = document.getElementById("add-job").value.trim();
+      if (dimensions) body.dimensions = dimensions;
+      if (job) body.assigned_job = job;
+
+      try {
+        const item = await api("POST", "/items", body);
+        event.target.reset();
+        showMessage(`Added "${item.name}" (needs review).`);
+        loadItems();
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // ---------- Verify ----------
+    async function verifyItem(item) {
+      hideBanner();
+      try {
+        await api("PATCH", `/items/${item.id}`, { status: "verified" });
+        showMessage(`Verified "${item.name}".`);
+        loadItems();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    // ---------- Move ----------
+    const movePanel = document.getElementById("move-panel");
+    const moveForm = document.getElementById("move-form");
+
+    function openMoveForm(item) {
+      movingItem = item;
+      moveForm.reset();
+      document.getElementById("move-title").textContent =
+        `Moving: ${item.name} (from ${item.location})`;
+      movePanel.hidden = false;
+      document.getElementById("move-to").focus();
+    }
+
+    function closeMoveForm() {
+      movingItem = null;
+      movePanel.hidden = true;
+    }
+
+    document.getElementById("move-cancel").addEventListener("click", closeMoveForm);
+
+    moveForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      hideBanner();
+      if (!movingItem) return;
+
+      const body = {
+        to_location: document.getElementById("move-to").value,
+        moved_by: document.getElementById("move-by").value,
+      };
+      const note = document.getElementById("move-note").value.trim();
+      if (note) body.note = note;
+
+      try {
+        const result = await api("POST", `/items/${movingItem.id}/moves`, body);
+        showMessage(`Moved "${result.item.name}" to ${result.item.location}.`);
+        // If the history panel shows this item, refresh it so the new move appears.
+        const movedId = movingItem.id;
+        closeMoveForm();
+        loadItems();
+        if (historyItem && historyItem.id === movedId) {
+          showHistory(result.item);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    });
+
+    // ---------- Move history ----------
+    const historyPanel = document.getElementById("history-panel");
+
+    async function showHistory(item) {
+      try {
+        const moves = await api("GET", `/items/${item.id}/moves`);
+        historyItem = item;
+        document.getElementById("history-title").textContent = `Move history: ${item.name}`;
+
+        const tbody = document.getElementById("history-body");
+        tbody.replaceChildren();
+        if (moves.length === 0) {
+          tbody.appendChild(messageRow("No moves yet.", 5));
+        }
+        // The API already returns newest first.
+        for (const move of moves) {
+          const tr = document.createElement("tr");
+          tr.appendChild(cell(move.from_location));
+          tr.appendChild(cell(move.to_location));
+          tr.appendChild(cell(move.moved_by));
+          tr.appendChild(cell(new Date(move.moved_at).toLocaleString()));
+          tr.appendChild(cell(move.note || "—"));
+          tbody.appendChild(tr);
+        }
+        historyPanel.hidden = false;
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    function closeHistory() {
+      historyItem = null;
+      historyPanel.hidden = true;
+    }
+
+    document.getElementById("history-close").addEventListener("click", closeHistory);
+
+    // ---------- Delete ----------
+    async function deleteItem(item) {
+      if (!confirm(`Delete "${item.name}"? This can't be undone.`)) return;
+      hideBanner();
+      try {
+        await api("DELETE", `/items/${item.id}`);
+        showMessage(`Deleted "${item.name}".`);
+        // Close any panel that was showing the deleted item.
+        if (historyItem && historyItem.id === item.id) closeHistory();
+        if (movingItem && movingItem.id === item.id) closeMoveForm();
+        loadItems();
+      } catch (err) {
+        // e.g. 409: "Item 1 has move history and can't be deleted"
+        showError(err.message);
+      }
+    }
+
+    // ---------- Startup ----------
+    loadItems();
+  </script>
+</body>
+</html>
