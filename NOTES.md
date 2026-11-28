@@ -47,7 +47,7 @@ A Flask + PostgreSQL JSON API that shows where each piece of construction equipm
 ### 3) Non-goals for today
 - No frontend, login or user accounts. `moved_by` is a plain name field.
 - No import of real SharePoint data. The database gets fake sample data only.
-- No deployment or Docker. It just runs locally.
+- No deployment this morning; EC2 this afternoon. No Docker.
 
 ### 4) Main routes
 | Method | Path | Purpose |
@@ -61,10 +61,10 @@ A Flask + PostgreSQL JSON API that shows where each piece of construction equipm
 | POST | `/assets/<asset_number>/moves` | Record a move (also updates location) |
 | GET | `/assets/<asset_number>/moves` | Move history, newest first |
 | GET | `/moves` | Recent moves across all assets |
-## Deploy target
-- Day 4 PM: AWS EC2 (Flask + PostgreSQL on the server)
-- Later: RDS for the database, S3 for equipment photos
-
 
 ### 5) Risk to watch
 **Location and history getting out of sync.** If a move gets logged but the location update fails, or someone changes the location directly with PATCH, the tracker stops being trustworthy, and trust is the whole point of the app. Do both writes for a move in one database transaction, and only let the location change through the moves route.
+
+## Deploy target
+- Day 4 PM: AWS EC2 (Flask + PostgreSQL on the server)
+- Later: RDS for the database, S3 for equipment photos
