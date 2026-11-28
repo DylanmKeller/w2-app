@@ -59,4 +59,6 @@ Tool: Claude Code (VS Code extension), Plan and Manual modes.
 **Prompt:** Role/Context/Task/Constraints prompt: fix the Setup section so the local DATABASE_URL is postgresql:///w2_app, label the password version "on a server", keep the .env instructions. Only edit README.md.
 **Result:** 2 edits, both inside Setup. Added the cp command and the local value.
 **Worked?** Yes. It couldn't read .env.example (my deny rule blocks reading too), and it said so instead of guessing. I checked the file myself, and it matches.
-**Lesson:** Structured prompts with "only edit this file" kept it in scope. A good agent admits what it couldn't verify.
+**Lesson:** Structured prompts with "only edit this file" kept it in scope. A good agent admits what it couldn't verify
+- **Phone layout:** the page passed every API check, but on my phone the items table ran off its white card. The AI never opened a browser, so it couldn't see it. Fixed with one CSS line (overflow-x: auto on section).
+- 
